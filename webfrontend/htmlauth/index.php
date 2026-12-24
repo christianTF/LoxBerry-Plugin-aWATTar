@@ -1,452 +1,141 @@
 <?php
 
-require_once "loxberry_web.php";
-require_once "loxberry_io.php";
-require_once LBPBINDIR . "/defines.php";
+require_once "loxberry_system.php";
+require_once LBPBINDIR . "/ui.php";
 
-$navbar[1]['active'] = True;
-$navbar[2]['active'] = null;
+$config = read_json($configfile);
+$today = today_result();
+$prices = $today['prices'];
+$now = intval(date('G'));
+$weekday = date('w');
 
+page_start(1);
 
-$L = LBSystem::readlanguage("language.ini");
-$template_title = "aWATTar Plugin";
-$helplink = "https://www.loxwiki.eu/x/woDPAw";
-$helptemplate = "help.html";
-
-LBWeb::lbheader($template_title, $helplink, $helptemplate);
-
-
-// Check if MQTT Gateway is installed
-$mqttcred = mqtt_connectiondetails();
-$mqtt_installed = !empty($mqttcred['brokerhost']) ? true : false;
-
+if (!$prices) {
 ?>
-
-<style>
-.mono {
-	font-family:monospace;
-	font-size:110%;
-	font-weight:bold;
-	color:green;
-
-}
-#overlay 
-{
-  display: none !important;
-}
-
-
-/* Custom indentations are needed because the length of custom labels differs from
-   the length of the standard labels */
-.custom-size-flipswitch.ui-flipswitch .ui-btn.ui-flipswitch-on {
-    text-indent: -5.9em;
-}
-.custom-size-flipswitch.ui-flipswitch .ui-flipswitch-off {
-    text-indent: 0.5em;
-}
-/* Custom widths are needed because the length of custom labels differs from
-   the length of the standard labels */
-.custom-size-flipswitch.ui-flipswitch {
-    width: 8.875em;
-}
-.custom-size-flipswitch.ui-flipswitch.ui-flipswitch-active {
-    padding-left: 7em;
-    width: 1.875em;
-}
-@media (min-width: 28em) {
-    /*Repeated from rule .ui-flipswitch above*/
-    .ui-field-contain > label + .custom-size-flipswitch.ui-flipswitch {
-        width: 1.875em;
-    }
-}
-
-</style>
-
-<!-- Form SETTINGS -->
-<form id="form" onsubmit="return false;">
-
-<!-- aWATTar -->
-
-<div class="wide">aWATTar</div>
-&nbsp;
-<div class="lb_flex-container">
-
-	<div	class="lb_flex-item-label">
-		<label for="country">Länderauswahl</label>
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item">
-		<select name="CONFIG.general.country" id="country">
-	        <option value="AT">Österreich</option>
-	        <option value="DE">Deutschland</option>
-	    </select>
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item-help hint">
-		Die Daten werden für das jeweilge Land abgerufen.
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	
-
-</div>
-
-<!--
-
-<div class="lb_flex-container country" style="display:none;">
-	<div	class="lb_flex-item-label">
-		<label for="token">Token</label>
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item">
-		<input name="CONFIG.general.token" id="token">
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item-help hint">
-		Für den Abruf der Daten in Österreich ist ein Zugangstoken erforderlich. Kontaktiere dafür service@awattar.com. Zum Probieren und Einrichten kannst du vorerst auch "Deutschland" auswählen. Die Datenfelder des Plugins sind identisch.
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-</div>
-
--->
-
-<div class="lb_flex-container">
-	<div	class="lb_flex-item-label">
-		<label for="pricemodifier">Preisanpassung</label>
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item">
-		<input name="CONFIG.general.pricemodifier" id="pricemodifier">
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-	<div	class="lb_flex-item-help hint">
-		Die Preise von aWATTar sind in cent/kWh exkl. Steuern. Du kannst eine Formel angeben, um den Preis anzupassen, z.B. um die Netzgebühren zu addieren, und/oder die Preise inkl. Mwst. anzugeben.<br>
-		Verwende den Buchstaben <span class="mono">p</span> als Variable für den Preis.<br>
-		Beispiel: <span class="mono">(p+7.5)*1.2</span><br>
-		Beachte: Kommatrennzeichen ist der Punkt!
-		
-		
-	</div>
-	<div	class="lb_flex-item-spacer"></div>
-</div>
-
-
-<div class="wide">MQTT</div>
-<p><i>Du kannst auswählen, ob das MQTT Gateway Plugin verwendet werden soll, oder du einen eigenen MQTT Broker angeben möchtest.</i></p>
-
-<!-- MQTT --> 
-		<div class="lb_flex-container">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="MQTTTopic"><?=$L["MQTT.LABEL_MQTTTOPIC"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<input width="100%" value="" id="MQTTTopic" name="MQTT.topic" type="text" class="textfield" 
-				data-validation-rule="^(?!.*//.*)[^\+#]+$" data-validation-error-msg="<?=$L["MQTT.MSG_VALINVALID_MQTTTOPIC"]?>">
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_MQTTTOPIC"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-	
-<?php 
-	
-	if($mqtt_installed) {
-
-?>
-		<div class="lb_flex-container">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="MQTTUseMQTTGateway"><?=$L["MQTT.LABEL_MQTTUseMQTTGateway"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-					<input type="checkbox" name="MQTT.usemqttgateway" id="MQTTUseMQTTGateway">
-				</fieldset>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_MQTTUseMQTTGateway"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-		
-		<div class="lb_flex-container MQTT">
-			<div	class="lb_flex-item-label">
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<span id="mqtt_onverviewlink"><a href="/admin/system/mqtt-gateway.cgi?form=incoming" target="_blank">MQTT Gateway Incoming Overview</a></span>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-		
-<?php 
-	} else {
-?>
-
-		<div class="lb_flex-container">
-			Das MQTT Gateway ist nicht verfügbar. 
-		</div>
-
+<section class="aw-empty">
+	<h2><?=t('PRICE.EMPTY_TITLE')?></h2>
+	<p><?=t('PRICE.EMPTY_TEXT')?></p>
+	<p><button type="button" class="aw-btn aw-main" id="fetch" data-role="none"><?=t('PRICE.FETCH')?></button></p>
+	<p class="aw-msg" id="fetch-msg" role="status"></p>
+</section>
 <?php
+	page_end();
+	exit;
+}
 
+// Scale: always with zero, prices can be negative
+$sorted = array_values($prices);
+sort($sorted);
+$count = count($sorted);
+$median = ($sorted[intval(($count - 1) / 2)] + $sorted[intval($count / 2)]) / 2;
+$low = $sorted[0];
+$high = $sorted[$count - 1];
+$span = max($high, 0) - min($low, 0);
+$step = 1;
+foreach (array(0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000) as $step) {
+	if ($span / $step <= 4.5) {
+		break;
 	}
-
-?>
-
-		<div class="lb_flex-container MQTT ownbroker" style="display:none">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="BrokerUsername"><?=$L["MQTT.LABEL_BROKERSERVER"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<input width="100%" value="" id="BrokerServer" name="MQTT.server" type="text" class="textfield"
-				data-validation-rule="special:hostname_or_ipaddr" data-validation-error-msg="<?=$L["MQTT.MSG_VALINVALID_BROKERSERVER"]?>"> 
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_BROKERSERVER"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-		
-		<div class="lb_flex-container MQTT ownbroker" style="display:none">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="BrokerUsername"><?=$L["MQTT.LABEL_BROKERPORT"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<input width="100%" value="" id="BrokerPort" name="MQTT.port" type="text" class="textfield"
-				data-validation-rule="special:number-min-max-value:1:65000" data-validation-error-msg="<?=$L["MQTT.MSG_VALINVALID_BROKERPORT"]?>">			
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_BROKERPORT"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-		
-		<div class="lb_flex-container MQTT ownbroker" style="display:none">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="BrokerUsername"><?=$L["MQTT.LABEL_BROKERUSERNAME"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<input width="100%" value="" id="BrokerUsername" name="MQTT.username" type="text" class="textfield"> 
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_BROKERUSERNAME"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-		
-		<div class="lb_flex-container MQTT ownbroker" style="display:none">
-			<div	class="lb_flex-item-label">
-				<label	class=	"control-label"
-					for="BrokerPassword"><?=$L["MQTT.LABEL_BROKERPASSWORD"]?></label>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item">
-				<input width="100%" value="" id="BrokerPassword" name="MQTT.password" type="text" class="textfield"> 
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-			<div	class="lb_flex-item-help hint">
-				<?=$L["MQTT.HINT_BROKERPASSWORD"]?>
-			</div>
-			<div	class="lb_flex-item-spacer"></div>
-		</div>
-	
-		<div style="padding: 0px 0px 20px 0px;"></div>
-	
-
-	<!-- MQTT End -->	
-
-<!-- Loxone Template area -->
-<div class="wide">Loxone Vorlagen</div>
-<p>Siehe die Datensatzbeschreibung im Wiki. Die Adviser-Vorlagen findest du direkt im Advisor pro Gerät.</p>
-
-<div style="display:flex;align-items:center;justify-content:center;">
-<button class="ui-btn ui-btn-icon-right button_templates" id="tmpl_date" data-inline="true" data-vitemplate="date">Date Vorlage</button>
-<button class="ui-btn ui-btn-icon-righ button_templates" id="tmpl_price" data-inline="true" data-vitemplate="price">Price Vorlage</button>
-<button class="ui-btn ui-btn-icon-right button_templates" id="tmpl_prices" data-inline="true" data-vitemplate="prices">Prices Vorlage</button>
-<button class="ui-btn ui-btn-icon-right button_templates" id="tmpl_threshold" data-inline="true" data-vitemplate="threshold">Threshold Vorlage</button>
-</div>
-<!-- Loxone Template area End -->
-
-
-</form>
-<!-- End of form -->
-<hr>
-
-<div style="display:flex;align-items:center;justify-content:center;height:16px;min-height:16px">
-	<span id="savemessages"></span>
-</div>
-<div style="display:flex;align-items:center;justify-content:center;">
-	<button class="ui-btn ui-btn-icon-right" id="saveapply" data-inline="true"><?=$L["COMMON.SAVEAPPLY"]?></button>
-</div>
-
-<div id="jsonconfig" style="display:none">
-<?php
-$configjson = file_get_contents($configfile);
-if( !empty($configjson) or !empty( json_decode($configjson) ) ) {
-	echo $configjson;
-} else {
-	echo "{}";
 }
+$bottom = floor(min($low, 0) / $step) * $step;
+$top = max(ceil(max($high, 0) / $step) * $step, $bottom + $step);
+$pos = function ($value) use ($bottom, $top) {
+	return round(($value - $bottom) / ($top - $bottom) * 100, 2);
+};
+
+$current = isset($prices[$now]) ? $prices[$now] : null;
 ?>
-</div>
-<div id="mqttconfig" style="display:none">
-<?php
-$configmqtt = file_get_contents($mqttconfigfile);
-if( !empty($configmqtt) or !empty( json_decode($configmqtt) ) ) {
-	echo $configmqtt;
-} else {
-	echo "{}";
-}
-?>
-</div>
-
-
-<?php
-LBWeb::lbfooter();
-?>
-
-<!-- JAVASCRIPT -->
-
-<script>
-
-var config;
-
-$( document ).ready(function() {
-
-	config = JSON.parse( $("#jsonconfig").text() );
-	mqttconfig = JSON.parse( $("#mqttconfig").text() );
-	
-	formFill();
-	viewhide();
-	
-	
-	$("#MQTTUseMQTTGateway, #country").click(function(){ viewhide(); });
-	$("#saveapply").click(function(){ saveapply(); });
-	$(".button_templates").click(function(){ 
-		template = $(this).data("vitemplate");
-		console.log("VI Template", template);
-		saveapply( action="template", template ); 
-	});
-	
-	$("#saveapply").blur(function(){ 
-		$("#savemessages").html("");
-	});
-	
-
-});
-
-
-function viewhide()
-{
-	if( $("#MQTTUseMQTTGateway").is(":checked") ) {
-		$(".ownbroker").fadeOut();
+<section>
+<?php if ($current !== null) {
+	$cheaper = count(array_filter($prices, function ($price) use ($current) { return $price < $current; }));
+	if ($low == $high) {
+		$rank = t('PRICE.RANK_SAME');
+	} elseif ($cheaper == 0) {
+		$rank = t('PRICE.RANK_LOWEST');
+	} elseif ($current == $high) {
+		$rank = t('PRICE.RANK_HIGHEST');
 	} else {
-		$(".ownbroker").fadeIn();
+		$rank = $cheaper == 1 ? t('PRICE.RANK_ONE') : t('PRICE.RANK', $cheaper);
 	}
-	
-	if( $("#country").val() == "DE" ) {
-		$(".country").fadeOut();
-	} else {
-		$(".country").fadeIn();
-	}
-	
-	
-}
+?>
+	<h2 class="aw-now"><b><?=num($current)?></b> ct/kWh <span><?=t('PRICE.NOW', $now, $now + 1)?></span></h2>
+	<p class="aw-rank"><?=$rank?></p>
+<?php } ?>
+	<dl class="aw-facts">
+		<div><dt><?=t('PRICE.LOWEST')?></dt><dd><?=price($low)?><small><?=t('PRICE.FROM_TO', array_search($low, $prices), array_search($low, $prices) + 1)?></small></dd></div>
+		<div><dt><?=t('PRICE.MEDIAN')?></dt><dd><?=price($median)?></dd></div>
+		<div><dt><?=t('PRICE.HIGHEST')?></dt><dd><?=price($high)?><small><?=t('PRICE.FROM_TO', array_search($high, $prices), array_search($high, $prices) + 1)?></small></dd></div>
+	</dl>
 
-function formFill()
-{
-	// Country selection
-	if (typeof config.general.country !== 'undefined') $("#country").val( config.general.country ).attr('selected', true).siblings('option').removeAttr('selected');
-	$("#country").selectmenu("refresh", true);
-	
-	// Token
-	if (typeof config.general.token !== 'undefined') $("#token").val( config.general.token );
-	
-	// Price modifier
-	if (typeof config.general.pricemodifier !== 'undefined') $("#pricemodifier").val( config.general.pricemodifier );
+	<div class="aw-day" data-seconds="<?=date('G') * 3600 + date('i') * 60 + date('s')?>">
+		<div class="aw-plot">
+<?php for ($i = 0; $bottom + $i * $step <= $top + $step / 2; $i++) { $tick = $bottom + $i * $step; ?>
+			<i class="aw-line<?=$tick == 0 ? ' aw-zero' : ''?>" style="bottom:<?=$pos($tick)?>%"><small><?=num($tick, $step < 1 ? 1 : 0)?></small></i>
+<?php } ?>
+			<ol class="aw-bars" aria-label="<?=t('PRICE.CHART')?>">
+<?php for ($hour = 0; $hour < 24; $hour++) {
+	$text = t('PRICE.HOUR', $hour, $hour + 1) . ' ' . (isset($prices[$hour]) ? price($prices[$hour]) : t('PRICE.NO_VALUE'));
+	$class = $hour < $now ? 'aw-past' : ($hour == $now ? 'aw-current' : '');
+	$from = isset($prices[$hour]) ? $pos(min($prices[$hour], 0)) : 0;
+	$size = isset($prices[$hour]) ? round($pos(max($prices[$hour], 0)) - $from, 2) : 0;
+?>
+				<li class="<?=$class?>" tabindex="<?=$hour == $now ? 0 : -1?>" data-text="<?=$text?>" aria-label="<?=$text?>"><?php if (isset($prices[$hour])) { ?><i<?=$prices[$hour] < 0 ? ' class="aw-negative"' : ''?> style="bottom:<?=$from?>%;height:<?=$size?>%"></i><?php } ?></li>
+<?php } ?>
+			</ol>
+			<div class="aw-marker" aria-hidden="true"><span><?=t('PRICE.MARKER')?></span></div>
+		</div>
+		<div class="aw-hours" aria-hidden="true"><?php for ($hour = 0; $hour < 24; $hour += 3) { ?><small><?=$hour?></small><?php } ?></div>
 
-	
-	if( typeof mqttconfig !== 'undefined') {
-		if (typeof mqttconfig.usemqttgateway !== 'undefined') {
-			if( mqttconfig.usemqttgateway == 'true' || mqttconfig.usemqttgateway == 'on' ) 
-				$("#MQTTUseMQTTGateway").prop('checked', mqttconfig.usemqttgateway).checkboxradio('refresh');
+<?php
+$devices = isset($config['adviser']) && is_array($config['adviser']) ? $config['adviser'] : array();
+foreach ($devices as $uid => $device) {
+	$name = isset($device['devicename']) ? $device['devicename'] : '';
+	$duration = isset($device['deviceduration']) ? intval($device['deviceduration']) : 0;
+	$advice = isset($today['advices'][$uid]) ? $today['advices'][$uid] : null;
+	$blocked = array();
+	if (isset($device['excludes'][$weekday]) && is_array($device['excludes'][$weekday])) {
+		foreach ($device['excludes'][$weekday] as $hour => $value) {
+			if (is_enabled($value)) {
+				$blocked[$hour] = true;
+			}
 		}
-		if (typeof mqttconfig.topic !== 'undefined') $("#MQTTTopic").val( mqttconfig.topic );
-		if (typeof mqttconfig.server !== 'undefined') $("#BrokerServer").val( mqttconfig.server );
-		if (typeof mqttconfig.port !== 'undefined') $("#BrokerPort").val( mqttconfig.port );
-		if (typeof mqttconfig.username !== 'undefined') $("#BrokerUsername").val( mqttconfig.username );
-		if (typeof mqttconfig.password !== 'undefined') $("#BrokerPassword").val( mqttconfig.password );
 	}
-	
-}
+	$hasstart = $advice && isset($advice['low_hour'], $advice['low_price_avg']) && is_numeric($advice['low_hour']);
+?>
+		<div class="aw-device">
+			<h3><?=h($name)?> <span><?=$duration == 1 ? t('ADVICE.HOUR') : t('ADVICE.HOURS', $duration)?></span></h3>
+			<p><b><?=advice_text($advice)?></b><?php if ($hasstart) { ?><br><?=t('ADVICE.AVERAGE', price($advice['low_price_avg']))?><?php if (isset($advice['high_hour'], $advice['high_price_avg']) && $advice['high_price_avg'] > $advice['low_price_avg']) { ?> <?=t('ADVICE.EXPENSIVE', $advice['high_hour'], price($advice['high_price_avg']))?><?php } ?><?php } ?></p>
+			<div class="aw-lane" aria-hidden="true">
+<?php for ($hour = 0; $hour < 24; $hour++) { ?><i<?=isset($blocked[$hour]) ? ' class="aw-blocked"' : ''?>></i><?php } ?>
+<?php if ($hasstart) { ?><b style="left:<?=round($advice['low_hour'] / 24 * 100, 3)?>%;width:<?=round(min(intval($advice['duration']), 24 - $advice['low_hour']) / 24 * 100, 3)?>%"></b><?php } ?>
+			</div>
+		</div>
+<?php } ?>
+	</div>
+<?php if ($devices) { ?>
+	<p class="aw-legend"><span><i class="aw-l-best"></i><?=t('ADVICE.LEGEND_BEST')?></span> <span><i class="aw-blocked"></i><?=t('ADVICE.LEGEND_BLOCKED')?></span></p>
+<?php } else { ?>
+	<p class="aw-hint"><?=t('ADVICE.NO_DEVICES')?> <a href="adviser.php"><?=t('ADVICE.ADD_LINK')?></a></p>
+<?php } ?>
 
-function saveapply(action="save", template="" ) 
-{
-	$("#savemessages").html("Submitting...");
-	$("#savemessages").css("color", "grey");
-	
-	// Handle checkboxes: If checkbox is disabled, 
-	/* Get input values from form */
-	values = $("#form").serializeArray();
+	<details class="aw-table">
+		<summary><?=t('PRICE.TABLE')?></summary>
+		<table>
+			<thead><tr><th scope="col"><?=t('PRICE.COL_HOUR')?></th><th scope="col">ct/kWh</th></tr></thead>
+			<tbody>
+<?php foreach ($prices as $hour => $value) { ?>
+				<tr<?=$hour == $now ? ' class="aw-current"' : ''?>><th scope="row"><?=t('PRICE.HOUR', $hour, $hour + 1)?></th><td><?=num($value)?></td></tr>
+<?php } ?>
+			</tbody>
+		</table>
+	</details>
 
-	/* Because serializeArray() ignores unset checkboxes and radio buttons: */
-	values = values.concat(
-        $('#form input[type=checkbox]:not(:checked)').map(
-				function() {
-					// console.log("Checkbox", this.name, "Value", this.value);
-                    return {"name": this.name, "value": "off"}
-                }).get()
-		);	
-	
-	//$.post( "ajax-handler.php?action=saveconfig", $( "#form" ).serialize() )
-	$.post( "ajax-handler.php?action=saveconfig", values )
-	.done(function( data ) {
-		console.log("Done:", data);
-		$("#savemessages").html("Saved successfully");
-		$("#savemessages").css("color", "green");
-		
-		console.log("Response data", data);
-		config = data.CONFIG;
-		mqttconfig = data.MQTT;
-		
-		formFill();
-		
-		// Send Loxone Template if requested
-		if( action == "template" ) {
-			deviceName = template;
-			console.log("Template", template, "devicename", deviceName);
-			window.location.href="gettemplate.php?template="+deviceName;
-		}
-		
-		
-		
-	})
-	.fail(function( error, textStatus, errorThrown ) {
-		console.log("Fail:", error, textStatus, errorThrown);
-		$("#savemessages").html("Error "+error.status+": "+error.responseJSON.error);
-		$("#savemessages").css("color", "red");
-		
-	});
-}
-</script>
-
-
-
-
-
+<?php
+$modifier = isset($config['general']['pricemodifier']) && is_scalar($config['general']['pricemodifier']) ? trim($config['general']['pricemodifier']) : '';
+$country = isset($config['general']['country']) && $config['general']['country'] == 'DE' ? t('SETTINGS.GERMANY') : t('SETTINGS.AUSTRIA');
+?>
+	<p class="aw-foot"><?=t('PRICE.SOURCE', html_entity_decode($country, ENT_QUOTES, 'UTF-8'))?> <?=$modifier !== '' ? t('PRICE.WITH_FORMULA') . ' <code>' . h($modifier) . '</code>.' : t('PRICE.WITHOUT_FORMULA')?> <a href="settings.php"><?=t('PRICE.CHANGE')?></a><br><?=t('PRICE.RUN', date('H:i', $today['run']))?></p>
+</section>
+<?php
+page_end();

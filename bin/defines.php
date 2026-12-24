@@ -9,15 +9,12 @@ $mqttconfigfile = LBPCONFIGDIR . "/mqtt.json";
 // const WEEKDAY = array("Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag");
 const WEEKDAY = array("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday");
 
-// The Navigation Bar
-$navbar[1]['Name'] = "Einstellungen";
+// The Navigation Bar. ui.php adds the names in the language of the user
 $navbar[1]['URL'] = 'index.php';
  
-$navbar[2]['Name'] = "Adviser";
 $navbar[2]['URL'] = 'adviser.php';
  
-$navbar[99]['Name'] = "Logfiles";
+$navbar[3]['URL'] = 'settings.php';
+ 
 $navbar[99]['URL'] = '/admin/system/logmanager.cgi?package='.LBPPLUGINDIR;
 $navbar[99]['target'] = '_blank';
- 
- 

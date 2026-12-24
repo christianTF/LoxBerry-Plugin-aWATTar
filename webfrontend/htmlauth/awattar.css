@@ -1,0 +1,155 @@
+/* aWATTar plugin. Colors follow the LoxBerry theme (design-tokens.css), the
+   second value is for LoxBerry versions without themes. */
+.aw {
+	--ink: var(--lb-text, #16303f); --card: var(--lb-card-bg, #fff); --ground: #fff;
+	--soft: color-mix(in srgb, var(--ink) 74%, transparent);
+	--rule: color-mix(in srgb, var(--ink) 16%, transparent);
+	--faint: color-mix(in srgb, var(--ink) 6%, transparent);
+	--price: #009182; --start: #7a5bb5; --main: #0b4a6f; --on-main: #fff; --error: #b3261e; --ok: #2f6f1c;
+	--gutter: 34px;
+	max-width: 1080px; margin: 0 auto; padding: 8px 0 48px;
+	color: var(--ink); font-family: var(--lb-font, system-ui, sans-serif); font-size: 16px; line-height: 1.5; text-align: left;
+}
+.theme-glass .aw, .theme-dark .aw {
+	--ground: #1b2a33; --price: #22a398; --start: #a98be0; --main: #8fd0f2; --on-main: #06202f; --error: #ffb3aa; --ok: #a5e08a;
+	--soft: color-mix(in srgb, var(--ink) 82%, transparent);
+}
+.aw *, .aw *::before, .aw *::after { box-sizing: border-box; text-shadow: none !important; }
+.aw [hidden] { display: none !important; }
+.aw :is(h2, h3) { margin: 0 0 8px; color: inherit; font-family: inherit; font-weight: 700; line-height: 1.3; }
+.aw h2 { font-size: 1.3rem; }
+.aw h3 { font-size: 1rem; }
+.aw p { margin: 0 0 12px; }
+.aw a { color: inherit !important; font-weight: 600; text-underline-offset: 3px; }
+.aw code, .aw .aw-mono { font-family: ui-monospace, Consolas, monospace; }
+.aw code { padding: 1px 6px; border-radius: 5px; background: var(--faint); color: inherit; font-size: .95em; }
+.aw :focus-visible { outline: 3px solid var(--start); outline-offset: 2px; }
+.aw :is(.aw-help, .aw-foot, .aw-hint, .aw-intro) { color: var(--soft); }
+.aw-intro { max-width: 70ch; }
+
+/* ---- Price now ---- */
+.aw .aw-now { margin: 0; font-size: 1.15rem; font-weight: 400; }
+.aw-now b { font-size: 3.1rem; line-height: 1.1; letter-spacing: -.02em; }
+.aw-now span { display: inline-block; color: var(--soft); }
+.aw .aw-rank { margin: 2px 0 18px; font-size: 1.15rem; }
+.aw-facts { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0 0 30px; }
+.aw-facts > div { margin: 0; }
+.aw-facts dt { color: var(--soft); font-weight: 400; }
+.aw-facts dd { margin: 0; font-weight: 700; }
+.aw-facts small { margin-left: 8px; color: var(--soft); font-size: .95rem; font-weight: 400; }
+
+/* ---- The day: bars and device lanes share one time axis ---- */
+.aw-day { position: relative; margin: 0 0 14px; padding: 26px 0 0 var(--gutter); }
+.aw-plot { position: relative; height: 220px; }
+.aw-line { position: absolute; right: 0; left: 0; height: 0; border-top: 1px solid var(--rule); }
+.aw-line.aw-zero { border-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.aw-line small { position: absolute; right: calc(100% + 8px); color: var(--soft); font-size: .85rem; font-style: normal; font-variant-numeric: tabular-nums; line-height: 1; transform: translateY(-50%); }
+.aw .aw-bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.aw-bars li { position: relative; margin: 0; padding: 0; border-radius: 4px; cursor: default; }
+.aw-bars i { position: absolute; right: 14%; left: 14%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--price); }
+.aw-bars i.aw-negative { border-radius: 0 0 4px 4px; }
+.aw-bars .aw-past i { background: color-mix(in srgb, var(--price) 42%, var(--ground)); }
+.aw-bars .aw-current i { background: var(--ink); }
+.aw-bars li:hover { background: var(--faint); }
+.aw-bars li:is(:hover, :focus-visible)::after { position: absolute; z-index: 3; bottom: 100%; left: 50%; width: max-content; padding: 6px 12px; border-radius: 8px; background: #14202a; color: #fff; content: attr(data-text); transform: translateX(-50%); }
+.aw-bars li:nth-child(-n+8)::after { left: 0 !important; transform: none !important; }
+.aw-bars li:nth-child(n+17)::after { right: 0; left: auto !important; transform: none !important; }
+.aw-hours { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); height: 30px; }
+.aw-hours small { padding: 4px 0 0 5px; border-left: 1px solid var(--rule); color: var(--soft); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.aw-marker { position: absolute; top: -26px; bottom: 0; left: calc(100% * var(--now, 0)); width: 0; border-left: 2px solid var(--ink); pointer-events: none; }
+.aw-marker span { position: absolute; top: 0; left: 0; padding: 0 8px; border-radius: 6px; background: var(--ink); color: var(--ground); font-size: .85rem; font-weight: 700; line-height: 22px; transform: translateX(calc(var(--now, 0) * -100%)); }
+.aw-device { position: relative; padding: 18px 0 0; }
+.aw .aw-device h3 { margin: 0; }
+.aw-device h3 span { color: var(--soft); font-weight: 400; }
+.aw .aw-device p { margin: 0 0 8px; }
+.aw-lane { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); height: 26px; overflow: hidden; border-radius: 6px; background: var(--faint); }
+.aw-blocked { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 34%, transparent) 0 2px, transparent 2px 6px); }
+.aw-lane b { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--start); box-shadow: 0 0 0 2px var(--ground); }
+.aw-lane::after { position: absolute; top: 0; bottom: 0; left: calc(100% * var(--now, 0)); border-left: 2px solid var(--ink); content: ''; }
+.aw .aw-legend { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-left: var(--gutter); color: var(--soft); }
+.aw-legend i { display: inline-block; width: 26px; height: 14px; margin-right: 8px; border-radius: 4px; vertical-align: -2px; }
+.aw-legend i.aw-blocked { background-color: var(--faint); }
+.aw-l-best { background: var(--start); }
+
+/* ---- Table and footnote ---- */
+.aw details > summary { width: fit-content; padding: 6px 0; font-weight: 600; cursor: pointer; }
+.aw-table { margin: 20px 0; }
+.aw-table table { width: 100%; max-width: 340px; margin: 6px 0; border-collapse: collapse; background: none; font-variant-numeric: tabular-nums; }
+.aw-table :is(th, td) { padding: 5px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; color: inherit; font-weight: 400; text-align: left; }
+.aw-table thead th { color: var(--soft); }
+.aw-table :is(td, thead th:last-child) { text-align: right; }
+.aw-table .aw-current > * { font-weight: 700; }
+.aw-empty { max-width: 60ch; padding: 24px 0; }
+
+/* ---- Fields and buttons ---- */
+.aw :is(input[type=text], input[type=number], input[type=password], select) { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent); border-radius: 8px; background: var(--lb-input-bg, var(--ground)); color: var(--ink); font-size: 1rem; box-shadow: none; }
+.aw input.aw-mono { font-family: ui-monospace, Consolas, monospace; }
+.aw select { appearance: auto; }
+.aw option { background: var(--ground); color: var(--ink); }
+.aw input::placeholder { color: var(--soft); opacity: 1; }
+.aw [aria-invalid=true] { border-color: var(--error) !important; outline: 2px solid var(--error); outline-offset: 0; }
+.aw .aw-btn { display: inline-block; min-height: 44px; margin: 0; padding: 9px 20px; border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent); border-radius: 8px; background: transparent; color: var(--ink); font: 600 1rem/1.5 var(--lb-font, system-ui, sans-serif); cursor: pointer; }
+.aw .aw-btn:hover { border-color: var(--ink); background: var(--faint); }
+.aw .aw-btn.aw-main { border-color: var(--main); background: var(--main); color: var(--on-main); }
+.aw .aw-btn.aw-main:hover { background: color-mix(in srgb, var(--main) 88%, var(--ink)); }
+.aw .aw-btn:disabled { opacity: .55; cursor: wait; }
+.aw .aw-link { min-height: 44px; margin: 0; padding: 6px 0; border: 0; background: none; color: var(--ink); font: 600 1rem/1.5 var(--lb-font, system-ui, sans-serif); text-decoration: underline; text-underline-offset: 3px; box-shadow: none; cursor: pointer; }
+.aw .aw-link.aw-delete { color: var(--error); }
+.aw-msg { color: var(--soft); }
+.aw-msg[data-kind=ok] { color: var(--ok); font-weight: 600; }
+.aw :is(.aw-msg, .aw-preview)[data-kind=error] { color: var(--error); font-weight: 600; }
+.aw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+
+/* ---- Devices ---- */
+.aw-card { margin: 0 0 22px; padding: 22px 24px 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
+.aw-card-head { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-bottom: 12px; }
+.aw .aw-field { display: block; flex: 0 1 190px; margin: 0; }
+.aw .aw-field.aw-grow { flex: 1 1 260px; max-width: 460px; }
+.aw-field > span { display: block; margin-bottom: 4px; font-weight: 600; }
+.aw .aw-today { margin: 0 0 6px; }
+.aw-sum { color: var(--soft); font-weight: 400; }
+.aw-card details { margin: 0 0 14px; container: week / inline-size; }
+.aw-week { display: grid; grid-template-columns: 44px repeat(24, minmax(0, 1fr)); gap: 2px; user-select: none; }
+.aw .aw-week button { min-width: 0; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--soft); font: 400 .85rem/1 var(--lb-font, system-ui, sans-serif); font-variant-numeric: tabular-nums; box-shadow: none; cursor: pointer; }
+.aw .aw-week button:hover { background: var(--faint); color: var(--ink); }
+.aw .aw-week input[type=checkbox] { position: static; width: auto; min-width: 0; height: 28px; margin: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--price) 26%, transparent); box-shadow: none; opacity: 1; appearance: none; cursor: pointer; }
+.aw .aw-week input[type=checkbox]:checked { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 62%, transparent) 0 2px, transparent 2px 6px) var(--faint); }
+.aw .aw-week input[type=checkbox]:is(::before, ::after) { display: none; }
+.aw .aw-week input[type=checkbox]:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.aw .aw-tools { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 6px 0 0; }
+
+/* ---- Settings ---- */
+.aw-group { margin: 0 0 34px; }
+.aw .aw-row { display: grid; grid-template-columns: 220px minmax(0, 460px); gap: 4px 24px; margin: 0 0 14px; }
+.aw .aw-row > :first-child { margin: 0; padding-top: 10px; font-weight: 600; }
+.aw-row .aw-help { margin: 6px 0 0; }
+.aw-preview { display: block; margin-top: 6px; font-weight: 600; }
+.aw .aw-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; cursor: pointer; }
+.aw .aw-check input { position: static; flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--main); }
+.aw-save { margin: 0 0 40px; }
+.aw .aw-templates { max-width: 704px; margin: 0; padding: 0; list-style: none; }
+.aw-templates li { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0; padding: 12px 0; border-top: 1px solid var(--rule); }
+.aw .aw-templates p { margin: 0; color: var(--soft); }
+.aw-templates .aw-btn { flex: none; }
+
+@media (max-width: 760px) {
+	.aw { --gutter: 28px; }
+	.aw-now b { font-size: 2.6rem; }
+	.aw-facts { gap: 8px 26px; }
+	.aw-plot { height: 180px; }
+	.aw-bars li:is(:hover, :focus-visible)::after { padding: 4px 8px; font-size: .9rem; }
+	.aw-bars i { right: 1px; left: 1px; border-radius: 3px 3px 0 0; }
+	.aw .aw-row { grid-template-columns: minmax(0, 1fr); }
+	.aw .aw-row > :first-child { padding: 0; }
+	.aw-card { padding: 16px 14px 12px; }
+	.aw-templates li { align-items: flex-start; }
+}
+@container week (max-width: 640px) {
+	/* 24 columns are too narrow for a finger: days side by side, hours downwards */
+	.aw-week { grid-template-columns: 34px repeat(7, minmax(0, 1fr)); grid-template-rows: 32px repeat(24, 30px); grid-auto-flow: column; gap: 3px; }
+	.aw .aw-week :is(button, input[type=checkbox]) { height: 100%; }
+}
+@media (hover: none) { .aw-mouse { display: none; } }
+@media (forced-colors: active) {
+	.aw-bars i, .aw-lane b, .aw-l-best, .aw-week input, .aw-blocked { forced-color-adjust: none; }
+}

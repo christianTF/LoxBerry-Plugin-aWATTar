@@ -42,18 +42,20 @@ $countries = array ( "AT" => "https://api.awattar.at/v1/marketdata",
 );
 
 LOGINF("Reading config file $configfile");
-$cfg = json_decode(file_get_contents($configfile));
+// Do not name this variable $cfg: The LoxBerry libs keep general.json in the global $cfg,
+// and mqtt_connectiondetails() would not find the broker anymore.
+$plugincfg = json_decode(file_get_contents($configfile));
 
-LOGINF("Country: " . $cfg->general->country);
+LOGINF("Country: " . $plugincfg->general->country);
 
 // Add country suffix to pricefile
-$pricefile = $pricefile.'_'.$cfg->general->country;
+$pricefile = $pricefile.'_'.$plugincfg->general->country;
 
-$cfg->general->url = $countries[ $cfg->general->country ];
-$cfg->general->token = isset($cfg->general->token) ? $cfg->general->token : null;
+$plugincfg->general->url = $countries[ $plugincfg->general->country ];
+$plugincfg->general->token = isset($plugincfg->general->token) ? $plugincfg->general->token : null;
 $currenthour_e = strtotime( date('Y-m-d H:00', time()) ) . "000";
 
-$pricing = get_pricing($cfg->general->url, $cfg->general->token, $pricefile);
+$pricing = get_pricing($plugincfg->general->url, $plugincfg->general->token, $pricefile);
 if(empty($pricing)) {
 	LOGCRIT("Could not query valid price data");
 	exit(1);
@@ -106,6 +108,11 @@ function get_pricing($dataurl, $token, $pricefile)
 			LOGCRIT("aWATTar explicitely returned error <<< " . $dataobj->error->type . " >>>");
 			LOGERR("<<< " . $dataobj->error->message . " >>>");
 			exit(1);
+		} elseif ( empty($dataobj->data) ) {
+			// Do not save the file, otherwise there would be no prices until tomorrow
+			LOGCRIT("aWATTar returned no prices");
+			LOGERR("<<< " . $data . " >>>");
+			exit(1);
 		}
 		
 		// DOTO: Parse data; get timestamp of data. If old timestamp, do not save file
@@ -117,11 +124,11 @@ function get_pricing($dataurl, $token, $pricefile)
 		$data = file_get_contents($pricefile);
 	}
 	
-	$result_dataset['date']['now'] = date('Y-m-d H:m', time());
+	$result_dataset['date']['now'] = date('Y-m-d H:i', time());
 	$result_dataset['date']['now_epoch'] = time();
 	$result_dataset['date']['now_loxtime'] = epoch2lox();
 	$filemtime = filemtime($pricefile);
-	$result_dataset['date']['fetch'] = date('Y-m-d H:m', $filemtime);
+	$result_dataset['date']['fetch'] = date('Y-m-d H:i', $filemtime);
 	$result_dataset['date']['fetch_epoch'] = $filemtime;
 	$result_dataset['date']['fetch_loxtime'] = epoch2lox($filemtime);
 	$result_dataset['date']['weekday'] = date('w');
@@ -135,9 +142,9 @@ function get_pricing($dataurl, $token, $pricefile)
 //
 function prepare_prices($pricing) 
 {
-	global $cfg;
+	global $plugincfg;
 	
-	$pricemodifier = $cfg->general->pricemodifier;
+	$pricemodifier = $plugincfg->general->pricemodifier;
 	if(!empty($pricemodifier)) {
 		LOGOK("Price modifier $pricemodifier will be applied to prices");
 		$pricemodifier = str_replace('p', '$p', $pricemodifier);
@@ -153,7 +160,7 @@ function prepare_prices($pricing)
 				$p = $price->marketprice;
 				eval( '$r = ' . $pricemodifier . ';' );
 				LOGDEB("Old price: $p Modified price: $r");
-			} catch (Exception $e) {
+			} catch (Throwable $e) {
 				LOGERR("Price modifier error: " . $e->getMessage());
 			}
 			if(isset($r)) {
@@ -253,10 +260,14 @@ function price_stats($pricing)
 //
 function calc_advises($pricing) 
 {
-	global $cfg;
+	global $plugincfg;
 	$advises = array ();
 	
-	foreach($cfg->adviser as $deviceUid => $deviceObj) {
+	foreach($plugincfg->adviser as $deviceUid => $deviceObj) {
+		if( empty($deviceObj->devicename) || empty($deviceObj->deviceduration) ) {
+			LOGWARN("Device $deviceUid has no name or no duration. Skipping.");
+			continue;
+		}
 		LOGINF("Advise Settings for " . $deviceUid . " (" . $deviceObj->devicename . ")");
 		calc_advice($pricing, $deviceUid, $deviceObj);
 	}
@@ -268,7 +279,7 @@ function calc_advises($pricing)
 //
 function calc_advice($pricing, $deviceUid, $deviceObj) 
 {
-	global $cfg, $result_dataset, $currenthour_e;
+	global $plugincfg, $result_dataset, $currenthour_e;
 	
 	$currenthour = date('H', intval($currenthour_e/1000));
 	
@@ -282,7 +293,7 @@ function calc_advice($pricing, $deviceUid, $deviceObj)
 	$weekday = date('w');
 	
 	// Convert exclude properties to array
-	$excludeObj = $deviceObj->excludes->$weekday;
+	$excludeObj = isset($deviceObj->excludes->$weekday) ? $deviceObj->excludes->$weekday : array();
 	$excludes = array();
 	foreach( $excludeObj as $hour => $value ) {
 		if( is_enabled($value) ) {
@@ -335,6 +346,11 @@ function calc_advice($pricing, $deviceUid, $deviceObj)
 	
 	foreach($adv_lowest as $hour => $average) {
 		LOGDEB("Avg. price for $dur hours at $hour: " . $average);
+	}
+	
+	if( empty($adv_lowest) ) {
+		LOGWARN("No possible start time today (excluded hours, duration). No advice for " . $adv_name);
+		return;
 	}
 	
 	asort($adv_lowest);
@@ -469,8 +485,6 @@ function curl_download ( $url, $token )
 		curl_setopt($handle, CURLOPT_HTTPHEADER, array("Authorization: Bearer $token"));
 	}
 	$output = curl_exec($handle);
-	 
-	curl_close($handle);
 	 
 	return $output;	
 	

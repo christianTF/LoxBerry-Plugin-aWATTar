@@ -63,6 +63,7 @@ if(empty($pricing)) {
 
 $pricing = prepare_prices($pricing);
 price_stats($pricing);
+tomorrow_prices($pricing);
 calc_advises($pricing);
 
 mqtt_send();
@@ -126,8 +127,41 @@ function get_pricing($dataurl, $token, $pricefile)
 	$result_dataset['date']['fetch_loxtime'] = epoch2lox($filemtime);
 	$result_dataset['date']['weekday'] = date('w');
 	
-	return json_decode($data);
+	$pricing = json_decode($data);
+	$pricing->tomorrow = get_tomorrow($dataurl, $token, $pricefile);
+	return $pricing;
 
+}
+
+//
+// Read tomorrow's prices from API or file. Returns an empty array as long as they are not published
+//
+function get_tomorrow($dataurl, $token, $pricefile)
+{
+	$starttime = strtotime('tomorrow');
+	$endtime = strtotime('tomorrow +1 day');
+	$tomorrowfile = $pricefile . '_tomorrow';
+	
+	$dataobj = file_exists($tomorrowfile) ? json_decode(file_get_contents($tomorrowfile)) : null;
+	if( !empty($dataobj->data) && $dataobj->data[0]->start_timestamp == $starttime . "000" ) {
+		LOGINF("Getting tomorrow's data from local file...");
+		return $dataobj->data;
+	}
+	
+	if( date('G') < 14 ) {
+		LOGINF("Tomorrow's prices are published at 14:00");
+		return array();
+	}
+	
+	LOGINF("Getting tomorrow's data from API...");
+	$data = curl_download( $dataurl."?start=".$starttime."000&end=".$endtime."000", $token );
+	$dataobj = json_decode($data);
+	if( empty($dataobj->data) ) {
+		LOGWARN("No prices for tomorrow yet, next try in one hour");
+		return array();
+	}
+	file_put_contents( $tomorrowfile, $data );
+	return $dataobj->data;
 }
 
 //
@@ -145,7 +179,7 @@ function prepare_prices($pricing)
 		LOGINF("No price modifier set");
 	}
 	LOGDEB("Changing prices from EUR/MWh to cent/kWh");
-	foreach ($pricing->data as $price) {
+	foreach (array_merge($pricing->data, $pricing->tomorrow) as $price) {
 		$price->marketprice/=10;
 		if(!empty($pricemodifier)) {
 			$r = null;
@@ -248,6 +282,19 @@ function price_stats($pricing)
 	
 }
 
+//
+// Tomorrow's prices
+//
+function tomorrow_prices($pricing)
+{
+	global $result_dataset;
+	
+	$result_dataset['prices']['tm_available'] = empty($pricing->tomorrow) ? "0" : "1";
+	foreach ($pricing->tomorrow as $price) {
+		$result_dataset['prices']['hour_tm_'. date('H', $price->start_timestamp/1000) ] = $price->marketprice;
+	}
+}
+
 // 
 // Run through all Advicer devices
 //
@@ -259,6 +306,7 @@ function calc_advises($pricing)
 	foreach($cfg->adviser as $deviceUid => $deviceObj) {
 		LOGINF("Advise Settings for " . $deviceUid . " (" . $deviceObj->devicename . ")");
 		calc_advice($pricing, $deviceUid, $deviceObj);
+		calc_next_advice($pricing, $deviceObj);
 	}
 	
 }	
@@ -373,6 +421,67 @@ function calc_advice($pricing, $deviceUid, $deviceObj)
 }
 
 
+//
+// Find the cheapest start from now on, over midnight as soon as tomorrow's prices are known
+//
+function calc_next_advice($pricing, $deviceObj)
+{
+	global $result_dataset, $currenthour_e;
+	
+	$dur = max(1, intval($deviceObj->deviceduration));
+	$hours = array_merge($pricing->data, $pricing->tomorrow);
+	$start = null;
+	$lowest = null;
+	
+	foreach( $hours as $i => $first ) {
+		if( $first->start_timestamp < $currenthour_e ) {
+			continue;
+		}
+		$window = array_slice($hours, $i, $dur);
+		if( count($window) < $dur ) {
+			break;
+		}
+		$total = 0;
+		foreach( $window as $hour ) {
+			if( hour_excluded($deviceObj, $hour->start_timestamp/1000) ) {
+				continue 2;
+			}
+			$total += $hour->marketprice;
+		}
+		if( is_null($lowest) || $total/$dur < $lowest ) {
+			$lowest = $total/$dur;
+			$start = $first->start_timestamp/1000;
+		}
+	}
+	
+	// Always send all values, otherwise the old ones would stay in the broker
+	$advise = &$result_dataset['advise'][$deviceObj->devicename];
+	if( is_null($start) ) {
+		LOGINF("Next start: No possible start time in the known prices");
+		$advise['next_in'] = -1;
+		$advise['next_hour'] = -1;
+		$advise['next_start'] = '-';
+		$advise['next_price_avg'] = 0;
+		return;
+	}
+	$advise['next_in'] = intval(($start - $currenthour_e/1000) / 3600);
+	$advise['next_hour'] = date('H', $start);
+	$advise['next_start'] = date('Y-m-d H:i', $start);
+	$advise['next_price_avg'] = $lowest;
+	LOGINF("Next start: " . $advise['next_start'] . " (in " . $advise['next_in'] . " hours), avg price $lowest");
+}
+
+//
+// Is this hour excluded for the device? The weekday is the one of the hour, not of today
+//
+function hour_excluded($deviceObj, $time)
+{
+	$excludes = isset($deviceObj->excludes) ? (array)$deviceObj->excludes : array();
+	$day = isset($excludes[date('w', $time)]) ? (array)$excludes[date('w', $time)] : array();
+	$hour = date('G', $time);
+	return isset($day[$hour]) && is_enabled($day[$hour]);
+}
+
 function calculate_median($arr) {
     $count = count($arr); //total numbers in array
     $middleval = floor(($count-1)/2); // find the middle value, or the lowest middle value
@@ -465,6 +574,7 @@ function curl_download ( $url, $token )
 	curl_setopt($handle, CURLOPT_URL, $url);
 	// Set the result output to be a string.
 	curl_setopt($handle, CURLOPT_RETURNTRANSFER, true);
+	curl_setopt($handle, CURLOPT_TIMEOUT, 60);
 	if(!empty($token)) {
 		curl_setopt($handle, CURLOPT_HTTPHEADER, array("Authorization: Bearer $token"));
 	}

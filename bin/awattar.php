@@ -91,7 +91,8 @@ function get_pricing($dataurl, $token, $pricefile)
 		}
 		LOGINF("Getting data from API...");
 		$starttime = strtotime( date('Y-m-d', time()) );
-		$endtime = $starttime + 24*60*60;
+		// Not +24 hours: The day has 23 or 25 hours when the clocks change
+		$endtime = strtotime('tomorrow');
 		LOGDEB("Start-End: $starttime - $endtime");
 		$data = curl_download( $dataurl."?start=".$starttime."000&end=".$endtime."000", $token );
 

@@ -10,7 +10,7 @@ $log = LBLog::newLog( [ "name" => "Template", "nofile" => 1, "stderr" => 1, "log
 
 
 // Convert commandline parameters to $_GET
-foreach ($argv as $arg) {
+foreach (isset($argv) ? $argv : array() as $arg) {
     $e=explode("=",$arg);
     if(count($e)==2)
         $_GET[$e[0]]=$e[1];

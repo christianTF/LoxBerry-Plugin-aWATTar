@@ -25,7 +25,7 @@ if( isset($_GET["action"]) && $_GET["action"] == "saveconfig" ) {
 		if( is_object($forkobj) ) {		
 			for ( $fork = 1; $fork < count($tree)-1; $fork++ ) {
 				error_log("fork $fork is " . $tree[$fork]);
-				if( !is_object($forkobj->{$tree[$fork]}) ) {
+				if( !isset($forkobj->{$tree[$fork]}) || !is_object($forkobj->{$tree[$fork]}) ) {
 					// Tree element does not exist
 					error_log("Initializing class for " . $tree[$fork]);
 					$forkobj->{$tree[$fork]} = new stdClass;

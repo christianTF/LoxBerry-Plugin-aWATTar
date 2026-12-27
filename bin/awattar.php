@@ -350,6 +350,13 @@ function calc_advice($pricing, $deviceUid, $deviceObj)
 	
 	if( empty($adv_lowest) ) {
 		LOGWARN("No possible start time today (excluded hours, duration). No advice for " . $adv_name);
+		// Always send the values, otherwise the old ones (like low_price_active = 1) would stay in the broker
+		foreach( array('low', 'high') as $type ) {
+			$result_dataset['advise'][$adv_name][$type . '_hour'] = -1;
+			$result_dataset['advise'][$adv_name][$type . '_in'] = -1;
+			$result_dataset['advise'][$adv_name][$type . '_price_avg'] = 0;
+			$result_dataset['advise'][$adv_name][$type . '_price_active'] = "0";
+		}
 		return;
 	}
 	
